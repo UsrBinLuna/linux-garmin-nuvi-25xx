@@ -1,0 +1,642 @@
+/****************************************************************************
+ *   
+ *   Copyright (c) Telechips, Inc.
+ *   ALL RIGHTS RESERVED
+ *
+****************************************************************************/
+
+#if defined(CONFIG_ARCH_TCC92X)
+#include <mach/bsp.h>
+#elif defined(CONFIG_ARCH_TCC79X)
+#include <mach/tcc79x.h>
+#endif
+#include "tcc_cam_i2c.h"
+#include <asm/delay.h>
+#include <linux/delay.h>
+#include <mach/tca_ckc.h>
+#ifdef CONFIG_I2C
+#include <linux/i2c.h>
+#endif
+
+
+#include "sensor_if.h"
+
+static int debug = 0;
+#define dprintk(msg...)	if (debug) { printk( "Tcc_cam_i2c: " msg); }
+
+
+#define 		I2C_WR		0
+#define 		I2C_RD		1
+
+
+#ifdef USING_HW_I2C
+#include <linux/i2c.h>
+
+#define SENSOR_DEVICE_I2C (SENSOR_I2C_ADDR>>1)
+	#if defined(CONFIG_MACH_TCC9200S)
+		static unsigned short probe[] = { 1, SENSOR_DEVICE_I2C, I2C_CLIENT_END };
+	#elif defined(CONFIG_MACH_TCC9200) || defined(CONFIG_MACH_TCC9201) || defined(CONFIG_MACH_TCC8900) || defined(CONFIG_MACH_LEO)
+		static unsigned short probe[] = { 1, SENSOR_DEVICE_I2C, I2C_CLIENT_END };
+	#else
+		#if defined(CONFIG_FB_TCC7901_DEMOBOARD)
+			static unsigned short probe[] = { 1, SENSOR_DEVICE_I2C, I2C_CLIENT_END };
+		#elif defined(CONFIG_FB_TCC7901_LMS350DF01)
+			static unsigned short probe[] = { 0, SENSOR_DEVICE_I2C, I2C_CLIENT_END };
+		#endif
+	#endif
+static unsigned short dummy[] = {I2C_CLIENT_END};
+
+static struct i2c_client_address_data addr_data = {
+	.normal_i2c = dummy,
+	.probe      = probe,
+	.ignore     = dummy,
+};
+
+static struct i2c_driver cam_i2c_driver;
+static struct i2c_client *cam_i2c_client = NULL;
+
+static int cam_i2c_probe(struct i2c_adapter *adap, int addr, int kind)
+{
+    struct i2c_client *i2c;
+    int ret;
+	
+	dprintk("cam_i2c_probe! \n");
+
+    i2c = kzalloc(sizeof(*i2c), GFP_KERNEL);
+    if (!i2c)
+	{
+		printk("i2c alloc failed!!");
+        return -ENOMEM;
+	}
+
+    strcpy(i2c->name, "CAM_SENSOR");
+	i2c->flags = I2C_M_DIBCOM_MODE;
+    i2c->addr = addr;
+    i2c->adapter = adap;
+    i2c->driver = &cam_i2c_driver;
+
+    cam_i2c_client = i2c;
+
+    /* attach i2c client device */
+    ret = i2c_attach_client(i2c);
+    if (ret < 0) {
+        printk("%s: failed to attach codec at addr %x\n", __func__, addr);
+        goto err;
+    }
+
+    return ret;
+err:
+    kfree(i2c);
+    return ret;
+}
+
+static int cam_i2c_detach(struct i2c_client *client)
+{
+	i2c_detach_client(client);
+
+	if(cam_i2c_client)
+	{
+		kfree(cam_i2c_client);
+		cam_i2c_client = NULL;
+	}
+	return 0;
+}
+
+static int cam_i2c_attach(struct i2c_adapter *adap)
+{
+	dprintk("cam_i2c_attach! \n");
+
+    return i2c_probe(adap, &addr_data, cam_i2c_probe);
+}
+
+/* tsc2003 i2c codec control layer */
+static struct i2c_driver cam_i2c_driver = {
+    .driver = {
+        .name   = "tcc-cam-sensor",
+        .owner  = THIS_MODULE,
+    },
+    .id             = I2C_DRIVERID_CAMERA,
+    .attach_adapter = cam_i2c_attach,
+    .detach_client  = cam_i2c_detach,
+    .command        = NULL,
+};
+
+#else
+
+typedef struct stI2C_Vector
+{
+	unsigned long int tgtaddr;	
+	unsigned long int port;
+}tI2C_Vector;
+
+static char I2C_use_flag;
+static unsigned int	guiI2CTgt;
+static unsigned char gI2C_SW_Flag = 0;
+#define	IS(X, MASK)					( (unsigned int)(X) & ((unsigned int)(MASK)) )
+
+static const tI2C_Vector I2C_VectorTable[I2C_MAX_VECTOR + 1][I2C_SIGNAL_BUS] =
+{
+	{{&(HwGPIOA->GPDAT), Hw0}, {&(HwGPIOA->GPDAT), Hw1}}, //CODEC
+	{{&(HwGPIOA->GPDAT), Hw0}, {&(HwGPIOA->GPDAT), Hw1}}, //TVOUT
+	{{&(HwGPIOA->GPDAT), Hw8}, {&(HwGPIOA->GPDAT), Hw9}}, //TOUCH
+	{{&(HwGPIOA->GPDAT), Hw8}, {&(HwGPIOA->GPDAT), Hw9}}, //CAMERA
+	{{&(HwGPIOA->GPDAT), Hw0}, {&(HwGPIOA->GPDAT), Hw1}}, //I2C_MAX_VECTOR
+};
+static tI2C_Vector I2C_Vector[I2C_SIGNAL_BUS];
+
+static unsigned int delay_cnt = 100; //500Mhz
+static void delay_set(void)
+{
+	unsigned long cpu_clk;
+
+	cpu_clk = tca_ckc_getcpu() / 10000;
+
+	if(cpu_clk < 50)
+		delay_cnt = 10;
+	else if(cpu_clk < 100)
+		delay_cnt = 20;
+	else if(cpu_clk < 150)
+		delay_cnt = 40;
+	else if(cpu_clk < 300)
+		delay_cnt = 60;
+	else if(cpu_clk < 400)
+		delay_cnt = 80;
+	else if(cpu_clk < 500)
+		delay_cnt = 100;
+	else
+		delay_cnt = 130;
+
+	dprintk("delay_set: cpu %d Mhz, delay_cnt = %d \n", cpu_clk, delay_cnt);
+	
+}
+
+static void delay760(unsigned int count)
+{
+#if 1
+	for(count=delay_cnt;count>0;count--) {
+		asm volatile ( "\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n");
+		asm volatile ( "\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n");
+	}
+
+#else
+	udelay(2*count);
+#endif
+}
+
+
+int i2c_register(unsigned int i2ctgt)
+{
+	guiI2CTgt = i2ctgt;
+
+#if defined( CONFIG_MACH_TCC9200S_SPACEY)||defined(CONFIG_MACH_TCC9200S_M340EVB)
+	if(!IS(HwGPIOE->GPEN, Hw2))
+	{
+		BITCSET(HwGPIOE->GPEN, Hw2, Hw2);
+		gI2C_SW_Flag = 1;
+	}
+
+	if(!IS(HwGPIOE->GPEN, Hw1))
+	{
+		BITCSET(HwGPIOE->GPEN, Hw1, Hw1);
+		gI2C_SW_Flag = 3;
+	}
+#else
+	if(!IS(HwGPIOA->GPEN, Hw8))
+	{
+		BITCSET(HwGPIOA->GPEN, Hw8, Hw8);
+		gI2C_SW_Flag = 1;
+	}
+
+	if(!IS(HwGPIOA->GPEN, Hw9))
+	{
+		BITCSET(HwGPIOA->GPEN, Hw9, Hw9);
+		gI2C_SW_Flag = 3;
+	}
+
+	BITCSET(HwGPIOA->GPFN1, HwPORTCFG_GPFN0_MASK, HwPORTCFG_GPFN0(0));
+	BITCSET(HwGPIOA->GPFN1, HwPORTCFG_GPFN1_MASK, HwPORTCFG_GPFN1(0));
+#endif
+
+	I2C_Vector[I2C_CLK]  = I2C_VectorTable[i2ctgt][I2C_CLK];
+	I2C_Vector[I2C_DATA] = I2C_VectorTable[i2ctgt][I2C_DATA];
+
+	return 1;
+}
+
+
+int i2c_deregister(unsigned int i2ctgt)
+{
+#if defined(CONFIG_MACH_TCC9200S_SPACEY)||defined(CONFIG_MACH_TCC9200S_M340EVB)
+	if(gI2C_SW_Flag == 3)
+	{
+		BITCLR(HwGPIOE->GPEN, (Hw2|Hw1));
+	}
+	else if(gI2C_SW_Flag == 1)
+	{
+		BITCLR(HwGPIOE->GPEN, Hw2);
+	}			
+#else
+	if(gI2C_SW_Flag == 3)
+	{
+		BITCLR(HwGPIOA->GPEN, (Hw8|Hw9));
+	}
+	else if(gI2C_SW_Flag == 1)
+	{
+		BITCLR(HwGPIOA->GPEN, Hw8);
+	}
+
+	BITCSET(HwGPIOA->GPFN1, HwPORTCFG_GPFN0_MASK, HwPORTCFG_GPFN0(1));
+	BITCSET(HwGPIOA->GPFN1, HwPORTCFG_GPFN1_MASK, HwPORTCFG_GPFN1(1));
+#endif
+
+	gI2C_SW_Flag = 0;
+
+	return 1;
+}
+
+
+// set to i2c start bit
+void i2c_comm_s(void)
+{	
+	i2c_wr;
+	i2c_clk_hi;
+//	i2c_wr;
+	i2c_data_hi;
+	delay760(i2c_full_delay);
+
+	i2c_wr;
+	i2c_data_lo;
+	delay760(i2c_full_delay);
+}
+
+
+// set to i2c stop bit
+void i2c_comm_p(void)
+{
+	i2c_wr;
+	i2c_clk_lo;	
+//	i2c_wr;
+	delay760(i2c_half_delay);
+	i2c_data_lo;
+
+	i2c_wr;		
+	i2c_clk_hi;
+	delay760(i2c_full_delay);
+	
+	i2c_data_hi;
+	delay760(i2c_full_delay);
+
+	i2c_wr;
+	i2c_clk_hi;
+	i2c_data_hi;
+	delay760(i2c_full_delay);
+}
+
+
+// output data : write
+void i2c_out_byte(unsigned char *ptr)
+{	
+	unsigned char i, temp;
+
+	i2c_wr;	
+	i2c_clk_lo;
+//	i2c_wr;
+	delay760(i2c_half_delay);
+	
+	if(*ptr & 0x80)
+	{
+		i2c_data_hi;
+	}
+	else
+	{
+		i2c_data_lo;
+	}
+	delay760 (i2c_half_delay);
+
+	i2c_clk_hi;
+	delay760 (i2c_full_delay);
+	
+	for(i=1; i < 8; i++)
+	{
+		i2c_clk_lo;
+		i2c_wr;		
+		delay760 (i2c_half_delay);
+
+		temp = *ptr << i;
+		temp &= 0x80;
+		if(temp)
+		{
+			i2c_data_hi;
+		}
+		else
+		{
+			i2c_data_lo;
+		}
+		delay760(i2c_half_delay);
+		
+		i2c_clk_hi;
+		if(i == 7)		
+			delay760(i2c_half_delay);
+		else
+			delay760(i2c_full_delay);			
+	}
+}
+
+
+// get acknowledge
+unsigned char i2c_get_ack(void)
+{	
+	unsigned char i = 0;
+
+	delay760(i2c_full_delay);
+	i2c_clk_lo;
+	i2c_rd;
+	delay760(i2c_full_delay);
+
+	i2c_clk_hi;
+	i = (unsigned char)(((*(volatile unsigned long int *)I2C_Vector[I2C_DATA].tgtaddr) & (I2C_Vector[I2C_DATA].port)) ? i2c_noack : i2c_ack);
+	delay760(i2c_full_delay);
+
+	return i;
+}
+
+
+// input data : read
+void i2c_in_byte(unsigned char *ptr)
+{
+	unsigned char i, temp = 0, val = 0;
+
+	i2c_clk_lo;
+	i2c_rd;
+
+	for(i=0; i < 8; i++)
+	{
+		i2c_clk_lo;
+		delay760(i2c_full_delay);
+
+		i2c_clk_hi;
+		temp = (unsigned char)(((*(volatile unsigned long int *)(I2C_Vector[I2C_DATA].tgtaddr)) & (I2C_Vector[I2C_DATA].port)) ? 1 : 0);
+		val = (val << 1) | temp;
+		delay760(i2c_full_delay);
+	}
+
+	*ptr = val;
+}
+
+
+// put acknowledge
+void i2c_do_ack(unsigned char bit)
+{
+	i2c_wr; 
+	i2c_clk_lo;
+//	i2c_wr;
+	delay760(i2c_half_delay);
+	if(bit)
+	{
+		i2c_data_hi;
+	}
+	else
+	{
+		i2c_data_lo;
+	}
+	delay760(i2c_full_delay);
+		
+	i2c_clk_hi;
+	delay760(i2c_full_delay);
+}
+
+
+static unsigned char i2c_write(unsigned int i2ctgt, unsigned char SlaveAddr, 
+									unsigned char *subaddr, unsigned char subaddr_bytes, 
+									unsigned char *data, unsigned char data_bytes )
+{
+	unsigned char i;
+
+	i2c_register(i2ctgt);
+
+	/* for prevent from access on same time */
+	while(I2C_use_flag == I2C_USED) { msleep(1); }
+	I2C_use_flag = I2C_USED;
+
+	i2c_wr
+	i2c_clk_hi
+	i2c_data_hi
+	delay760(i2c_Tbuf);
+	
+	i2c_comm_s();
+	i2c_out_byte(&SlaveAddr);
+	if(i2c_get_ack() != i2c_ack) 
+	{
+		i2c_comm_p();
+		I2C_use_flag = I2C_FREE;
+		return i2c_err;
+	}
+
+	if((subaddr_bytes == 2 && (subaddr[0]<<8 + subaddr[1]) != (short)I2C_SUBADDR_NOUSE) ||
+		(subaddr_bytes == 1 && (*subaddr) != (char)I2C_SUBADDR_NOUSE))
+	{
+		for(i=0; i<subaddr_bytes; i++)
+		{
+			i2c_out_byte(subaddr);
+			if(i2c_get_ack() != i2c_ack)
+			{
+				i2c_comm_p();
+				I2C_use_flag = I2C_FREE;
+				return i2c_err;
+			}
+			subaddr++;
+		}
+	}
+
+	for(i=0; i < data_bytes; i++)
+	{
+		i2c_out_byte(data);
+		if(i2c_get_ack() != i2c_ack)
+		{
+			i2c_comm_p();
+			I2C_use_flag = I2C_FREE;
+			return i2c_err;
+		}
+		data++;
+	}
+
+	i2c_comm_p();
+	i2c_deregister(i2ctgt);
+	I2C_use_flag = I2C_FREE;
+		
+	return i2c_ok;
+}
+
+
+static unsigned char i2c_read(unsigned int i2ctgt, unsigned char SlaveAddr, 
+									unsigned char *subaddr, unsigned char subaddr_bytes, 
+									unsigned char *data, unsigned char data_bytes )
+{
+	unsigned char i, SA = SlaveAddr;
+	
+	i2c_register(i2ctgt);
+	
+	/* for prevent from access on same time */
+	while(I2C_use_flag == I2C_USED) { msleep(1); }
+	I2C_use_flag = I2C_USED;
+
+	i2c_wr
+	i2c_clk_hi
+	i2c_data_hi
+	delay760(i2c_Tbuf);
+
+	if((subaddr_bytes == 2 && (subaddr[0]<<8 + subaddr[1]) != (short)I2C_SUBADDR_NOUSE) ||
+		(subaddr_bytes == 1 && (*subaddr) != (char)I2C_SUBADDR_NOUSE))
+	{
+		i2c_comm_s();
+		i2c_out_byte(&SA);
+		if(i2c_get_ack() != i2c_ack)
+		{
+			i2c_comm_p();
+			I2C_use_flag = I2C_FREE;
+			return i2c_err;
+		}
+
+		for(i=0; i < subaddr_bytes; i++)
+		{
+			i2c_out_byte(subaddr);
+			if(i2c_get_ack() != i2c_ack)
+			{
+				i2c_comm_p();
+				I2C_use_flag = I2C_FREE;
+				return i2c_err;
+			}
+			subaddr++;
+		}
+
+		i2c_comm_p();
+	}
+
+	SA = SlaveAddr | I2C_RD;
+	i2c_comm_s();
+	i2c_out_byte(&SA);
+	if(i2c_get_ack() != i2c_ack)
+	{
+		i2c_comm_p();
+		I2C_use_flag = I2C_FREE;
+		return i2c_err;
+	}
+	
+	for(i=0; i < data_bytes; i++)
+	{
+		i2c_in_byte(data);
+		if(i < (data_bytes-1))
+		{
+			i2c_do_ack(i2c_ack);
+		}
+		else
+		{
+			i2c_do_ack(i2c_noack);
+		}
+		data++;
+		
+	}
+
+	i2c_comm_p();
+	I2C_use_flag = I2C_FREE;
+	
+	return i2c_ok;
+}
+#endif /* USING_HW_I2C */
+
+int	DDI_I2C_Initialize(void)
+{
+#ifdef USING_HW_I2C
+	int ret;
+
+	ret = i2c_add_driver(&cam_i2c_driver);
+	if (ret != 0)
+	{
+		printk(KERN_ERR "Failed to register Sensor I2C client.\n");
+		return ENODEV;
+	}
+#endif 
+
+	return 0;
+}
+
+
+int	DDI_I2C_Terminate(void)
+{
+#ifdef USING_HW_I2C
+	i2c_del_driver(&cam_i2c_driver);
+	
+	if(cam_i2c_client)
+	{
+		kfree(cam_i2c_client);
+		cam_i2c_client = NULL;
+	}
+#endif
+
+	dprintk("DDI_I2C_Terminate \n");
+
+	return 0;
+}
+
+
+int DDI_I2C_Write(unsigned char* data, unsigned short reg_bytes, unsigned short data_bytes)
+{
+	unsigned short bytes = reg_bytes + data_bytes;
+
+#ifdef USING_HW_I2C
+	if (i2c_master_send(cam_i2c_client, data, bytes) != bytes)
+	{
+		printk("write error!!!! \n");
+		return -EIO; 
+	}
+#else
+	delay_set();
+	if(i2c_write(I2C_CAMERA, (unsigned char)SENSOR_I2C_ADDR, data, reg_bytes, data+reg_bytes, data_bytes) == i2c_err)
+	{
+		printk("write error, delay_cnt = %d !!!! \n", delay_cnt);
+		return -EIO; 
+	}
+#endif
+
+	return 0;
+}
+
+
+int DDI_I2C_Read(unsigned short reg, unsigned char reg_bytes, unsigned char *val, unsigned short val_bytes)
+{
+	unsigned char data[2];
+	
+	if(reg_bytes == 2)
+	{
+		data[0]= reg>>8;
+		data[1]= (u8)reg&0xff;
+	}
+	else
+	{
+		data[0]= (u8)reg&0xff;
+	}
+	
+#ifdef USING_HW_I2C	
+	if (i2c_master_send(cam_i2c_client, data, reg_bytes) != reg_bytes)
+	{
+	     printk("write error for read!!!! \n");			
+	     return -EIO; 
+	}
+
+	if(i2c_master_recv(cam_i2c_client, val, val_bytes) != val_bytes)
+	{
+		printk("read error!!!! \n");
+		return -EIO; 
+	}
+#else
+	delay_set();
+	if(i2c_read(I2C_CAMERA, (unsigned char)SENSOR_I2C_ADDR, data, reg_bytes, val, val_bytes) == i2c_err)
+	{
+		printk("read error, delay_cnt = %d !!!! \n", delay_cnt);
+		return -1; 
+	}
+#endif
+
+    return 0;
+}
+

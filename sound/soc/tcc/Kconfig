@@ -1,0 +1,127 @@
+config SND_TCC_SOC
+	tristate "SoC Audio for the Telechips TCC chip"
+	depends on (ARCH_TCC83X || ARCH_TCC79X) && SND_SOC
+	help
+	  Say Y or M if you want to add support for codecs attached to
+	  the TCC I2S interface. You will also need
+	  to select the audio interfaces to support below.
+	  
+config SND_TCC9200_SOC
+	tristate "SoC Audio for the Telechips TCC92xx chip"
+	depends on ARCH_TCC92X && SND_SOC
+	help
+	  Say Y or M if you want to add support for codecs attached to
+	  the TCC I2S interface. You will also need
+	  to select the audio interfaces to support below.	  
+
+config SND_TCC9300_SOC
+	tristate "SoC Audio for the Telechips TCC93xx chip"
+	depends on ARCH_TCC93XX && SND_SOC
+	help
+	  Say Y or M if you want to add support for codecs attached to
+	  the TCC I2S interface. You will also need
+	  to select the audio interfaces to support below.	  
+
+config SND_TCC_DAI2SPDIF
+	bool "DAI to SPDIF for the Telechips TCC chip"
+	depends on MACH_TCC8900 && SND_SOC
+	default n
+	help
+	  Redirection from DAI-in to SPDIF-out
+
+config SND_TCC_SOC_I2S
+	tristate
+
+config SND_TCC_LOOPBACK
+	bool "Telechips alsa loopback driver"
+	depends on SND_TCC_SOC && (ARCH_TCC79X || ARCH_TCC83X)
+	help
+	  Telechips alsa loopback driver.
+choice
+    prompt "SoC Audio support for TCC92xx Board"
+	  depends on SND_TCC_SOC || SND_TCC9200_SOC
+    help
+        TCC  Audio Codec
+
+config SND_TCC_SOC_BOARD_WM8731
+	tristate "WM8731"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_WM8731
+		depends on (SND_TCC_SOC) ||(MACH_TCC9200 && SND_TCC9200_SOC) || (MACH_TCC9201 && SND_TCC9200_SOC) || (MACH_TCC8900 && SND_TCC9200_SOC) || ( TCC_EVB && SND_TCC9200_SOC)
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC (WM8731).
+
+config SND_TCC_SOC_BOARD_WM8750
+	tristate "WM8750"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_WM8750
+	depends on MACH_TCC9200S && SND_TCC9200_SOC
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC (WM8750).	  
+
+config SND_TCC_SOC_BOARD_LEO
+        tristate "LEO"
+        select SND_TCC_SOC_I2S
+        select SND_SOC_AIC3254
+        depends on MACH_LEO && SND_TCC9200_SOC && (!TCC_EVB)
+        help
+          Say Y if you want to add support for SoC audio on Telechips
+          TCC (LEO).
+
+config SND_TCC_SOC_BOARD_TCC250
+	tristate "TCC250"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_TCC250
+	select I2C_TCC250
+	depends on ARCH_TCC83X || ARCH_TCC79X || MACH_TCC7901S
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC8300 (TCC250).
+endchoice 
+
+choice
+    prompt "SoC Audio support for TCC93xx Board"
+	depends on SND_TCC_SOC || SND_TCC9300_SOC
+    default SND_TCC_SOC_BOARD_WM8731_TCC93XX
+    default SND_TCC_SOC_BOARD_WM8524 if MACH_TCC9300ST
+    help
+        TCC  Audio Codec
+
+config SND_TCC_SOC_BOARD_WM8731_TCC93XX
+	tristate "WM8731"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_WM8731
+	depends on (SND_TCC_SOC) || (MACH_TCC9300 && SND_TCC9300_SOC) || (MACH_TCC9300CM && SND_TCC9300_SOC) || (MACH_TCC9300ST && SND_TCC9300_SOC)
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC (WM8731).
+
+config SND_TCC_SOC_BOARD_WM8524
+        tristate "WM8524"
+        select SND_TCC_SOC_I2S
+        select SND_SOC_WM8524
+        depends on MACH_TCC9300ST && SND_TCC9300_SOC
+        help
+          Say Y if you want to add support for SoC audio on Telechips
+          TCC (WM8524).
+
+config SND_TCC_SOC_BOARD_WM8993
+	tristate "WM8993"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_WM8993
+	depends on MACH_TCC9300 && SND_TCC9300_SOC
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC (WM8993).	  
+
+config SND_TCC_SOC_BOARD_WM8994
+	tristate "WM8994"
+	select SND_TCC_SOC_I2S
+	select SND_SOC_WM8994
+	depends on MACH_TCC9300 && SND_TCC9300_SOC
+	help
+	  Say Y if you want to add support for SoC audio on Telechips
+	  TCC (WM8994).	  
+endchoice

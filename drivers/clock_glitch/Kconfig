@@ -1,0 +1,10 @@
+#
+# Clock glitch subsystem configuration
+#
+
+menu "Clock glitch support"
+
+config CLOCK_GLITCH
+        tristate "Clock glitch support"
+
+endmenu

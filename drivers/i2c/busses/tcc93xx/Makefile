@@ -1,0 +1,1 @@
+obj-$(CONFIG_I2C_TCC93XX) += i2c-tcc.o tca_i2c.o

@@ -1,0 +1,1 @@
+obj-y        += cec.o

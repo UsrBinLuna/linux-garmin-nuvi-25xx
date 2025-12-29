@@ -1,0 +1,25 @@
+#
+# Analog-to-Digital Converter (ADC) drivers configuration
+#
+
+menu "ADC Devices"
+
+config ADC_CLASS
+    tristate "ADC Class Driver"
+    default n
+    help
+      This option enables the ADC class device drivers.
+
+config ADC_COMPASS
+    tristate "Texas Instruments Pelorus ADC Driver"
+    depends on ADC_CLASS && COMPASS_PMIC
+    help
+      Say Y here if you want to use the TI Compass PMIC's Analog
+      to Digital Converter functionality in your system.
+
+      If unsure, say N.
+
+      To compile this driver as a module, choose M here: the
+      module will be called pelorus_adc.
+
+endmenu

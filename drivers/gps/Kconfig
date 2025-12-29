@@ -1,0 +1,10 @@
+menuconfig GPS
+	bool "GPS Driver"
+
+config GPS_JGR_SC3_S
+	bool "GPS JGR SC3 S Module"
+	depends on GPS
+
+config GPS_MT3329
+	bool "GPS MT3329 power driver"
+	depends on GPS && MACH_LEO

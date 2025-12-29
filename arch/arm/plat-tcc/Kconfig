@@ -1,0 +1,164 @@
+if ARCH_TCC
+
+choice
+	prompt "TCC Processor Family"
+
+config ARCH_TCC92X
+	bool "TCC89xx/91xx/92xx"
+	select CPU_V6
+	select HAVE_CLK
+	select GENERIC_GPIO
+	select ARCH_REQUIRE_GPIOLIB
+
+config ARCH_TCC93XX
+	bool "TCC93xx"
+	select CPU_V6
+	select HAVE_CLK
+	select GENERIC_GPIO
+	select ARCH_REQUIRE_GPIOLIB
+
+endchoice
+
+comment "DRAM Settings"
+
+config MEM_CLK_SYNC_MODE
+	bool "Memory clock Synchronous mode"
+	depends on ARCH_TCC93XX
+	default n
+	help
+	  It's used for generating memory bus clock
+	  in synchronous clock mode.
+
+choice
+	prompt "DRAM Memory Type"
+	default DRAM_DDR2
+	help
+	  Select DRAM Type.
+
+config DRAM_MDDR
+	depends on ARCH_TCC92X
+	bool "DRAM mDDR(LPDDR)"
+
+config DRAM_DDR2
+	bool "DRAM DDR2"
+
+config DRAM_DDR3
+	depends on ARCH_TCC93XX
+	bool "DRAM DDR3"
+
+endchoice
+
+choice		
+	bool "DRAM Memory Size"
+	default TCC_MEM_256MB
+	help
+	  System memory size.
+
+config TCC_MEM_512MB
+	bool "512MB"
+  	
+config TCC_MEM_256MB
+	bool "256MB"
+
+config TCC_MEM_128MB
+	bool "128MB"
+
+endchoice
+
+choice
+  bool "mDDR (LPDDR) settings"
+  depends on DRAM_MDDR && ARCH_TCC92X
+  default MDDR_H5MS1G62MFP
+
+config MDDR_H5MS1G62MFP
+  bool "Hynix H5MS1G62MFP (166MHz)"
+
+config MDDR_K4X1G163PE
+  bool "Samsung K4X1G163PE (200MHz)"
+
+config MDDR_EHD013091MA60
+  bool "ELPIDA EHD013091MA-60 (166MHz)"
+
+config MDDR_MT46H64M32LF
+  bool "MICRON MT46H64M32LF (166MHz)"
+
+endchoice
+
+choice
+  bool "DDR2 settings"
+  depends on DRAM_DDR2
+  default DDR2_HY5PS1G1631CFPS6
+
+config DDR2_K4T1G164QQ
+  depends on TCC_MEM_256MB
+  bool "Samsung K4T1G164QQ"
+
+config DDR2_NT5TU64M16DG
+  depends on TCC_MEM_256MB
+  bool "NAYA NT5TU64M16DG"
+
+config DDR2_HY5PS1G1631CFPS6
+  depends on TCC_MEM_256MB
+  bool "Hynix HY5PS1G1631C FP-S6"
+
+config DDR2_E1108AEBG
+  depends on TCC_MEM_512MB
+  bool "ELPIDA E1108AEBG"
+
+config DDR2_E2116ABSE
+  bool "ELPIDA E2116ABSE"
+
+config DDR2_HXB18T2G160AF
+  depends on TCC_MEM_512MB
+  bool "SCSemicon HXB18T2G160AF-25D"
+
+config DDR2_K4T1G164QF_BCE7
+  depends on TCC_MEM_256MB
+  bool "Samsung K4T1G164QF-BCE7"
+
+config DDR2_MT47H128M8
+  depends on TCC_MEM_512MB
+  bool "Micron MT47H128M8"
+
+config DDR2_HY5PS1G831CFPS6
+  depends on TCC_MEM_512MB
+  bool "Hynix HY5PS1G831C FP-S6"
+
+endchoice
+
+choice
+  bool "DDR3 settings"
+  depends on DRAM_DDR3 && ARCH_TCC93XX
+  default DDR3_K4B1G1646E_HCH9
+
+config DDR3_K4B2G1646C_HCK0
+  depends on TCC_MEM_512MB
+  bool "Samsung K4B2G1646C-HCK0"
+
+config DDR3_K4B1G1646E_HCH9
+  depends on TCC_MEM_256MB
+  bool "Samsung K4B1G1646E-HCH9"
+endchoice
+
+choice
+  bool "DDR2 Controller Settings"
+  depends on DRAM_DDR2 && ARCH_TCC93XX
+  default DDR2_LPCON
+
+config DDR2_PL341
+  bool "PL341 Controller"
+
+config DDR2_LPCON
+  depends on ARCH_TCC93XX
+  bool "LPCON Controller"
+
+endchoice
+
+config TCC_TICKLESS_SYSTEM
+	bool "Tickless System"
+	select GENERIC_TIME
+	select GENERIC_CLOCKEVENTS
+	help
+	  Used Tickless kernel
+
+endif

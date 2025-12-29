@@ -1,0 +1,49 @@
+if ARCH_TCC93XX
+
+comment "TCC Board Type"
+
+config MACH_TCC9300
+	bool "TCC9300 demo board"
+	default n
+	help
+	  Support for the TCC9300 demo board.
+
+config MACH_TCC9300ST
+        bool "TCC930X STB demo board"
+        default n
+        help
+          Support for the TCC930X_STB demo board.
+
+config MACH_TCC9300CM
+	bool "TCC9300CM demo board"
+	default n
+	help
+	  Support for the TCC9300_89 demo board.
+
+comment "TCC Feature Selections"
+
+
+
+config TCC_HDMI_UI_SIZE_800_480
+        bool "TCC hdmi ui size use 800_480"
+        depends on ARCH_TCC93XX
+        help
+          Support for the TCC93/88/8910 demo board, Say Y here if you
+          want to use 800_480
+
+config TCC_HDMI_UI_SIZE_1280_720
+        bool "TCC hdmi ui size use 1280_720"
+        depends on ARCH_TCC93XX
+        help
+          Support for the TCC93/88/8910 demo board, Say Y here if you
+          want to use 1280_720
+
+config TCC_OUTPUT_STARTER
+        bool "TCC OUTPUT show boot logo image on HDMI/CVBS/Component"
+        depends on ARCH_TCC93XX
+        default n
+        help
+          Support for the TCC93/88/8910 demo board, Say Y here if you want
+          to show boot logo by using HDMI/CVBS/Component output
+
+endif

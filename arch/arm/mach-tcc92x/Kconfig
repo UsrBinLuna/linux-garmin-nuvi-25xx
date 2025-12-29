@@ -1,0 +1,171 @@
+if ARCH_TCC92X
+
+comment "TCC Board Type"
+
+config MACH_TCC9200S
+    bool "TCC9200s Linux evaluation demo board"
+    depends on ARCH_TCC92X    
+    help 
+      Support for the TCC9200s demo board, Say Y here if you
+      have such a device.
+
+config MACH_TCC9200
+    bool "TCC9200 Linux evaluation demo board"
+    depends on ARCH_TCC92X    
+    help 
+      Support for the TCC9200 demo board, Say Y here if you
+      have such a device.
+ 
+config MACH_TCC9201
+    bool "TCC9201 Linux evaluation demo board"
+    depends on ARCH_TCC92X    
+    help 
+      Support for the TCC9201 demo board, Say Y here if you
+      have such a device.
+      
+config MACH_TCC8900
+    bool "TCC89/91/92XX demo board"
+    depends on ARCH_TCC92X    
+    help 
+      Support for the TCC89/91/92XX demo board, Say Y here if you
+      have such a device.      
+
+config BOARD_89XX_CAR
+        bool "TCC89xx CAR Solution demo board"
+        depends on MACH_TCC8900 && ARCH_TCC92X
+        help
+                Support for the Tcc89xx CAR Solution demo board, Say Y here if you
+                have such a device.
+
+config MACH_LEO
+    bool "Garmin LEO board on TCC9201"
+    depends on ARCH_TCC92X
+    help
+      Support for the Garmin LEO board based on TCC9201,
+      Say Y here if you have such a device.
+
+comment "TCC Feature Selections"
+
+config TCC_EVB
+    bool "Using TCC9201 EVB for testing Garmin LEO"
+    depends on MACH_LEO
+    help
+      Test on Telechips EVB with Garmin LEO.
+
+config TCC_CHIP_REV_A
+    tristate "TCC Chip Revision A - 2009 July"
+    help 
+      Support for the TCC9200x demo board, Say Y here if you
+      have such a Rev.A chip.
+
+config TCC_EHI
+    tristate "TCC EHI driver"
+    depends on ARCH_TCC92X    
+    help 
+      Support for the TCC9200x demo board, Say Y here if you
+      have such a Rev.A chip.
+
+config HIGH_PERFORMANCE
+    bool "High performance"
+    depends on CPU_FREQ && REGULATOR
+    help
+      Support for the TCC92xx demo board. Say Y here if you
+      want high performance.
+
+config CPU_OVERCLOCKING_700MHZ
+    bool "CPU overclocking to 700MHz"
+    depends on DRAM_MDDR && HIGH_PERFORMANCE
+    help
+      Support for the TCC92xx demo board. Say Y here if you
+      want overclocking.
+
+choice
+  bool "TCC CPU/BUS clock" 
+  depends on DRAM_DDR2
+  default TCC_CLK_600_300
+  help
+        CPU and Bus clock for TCC89/91/92 Demo Board
+
+config TCC_CLK_500_250
+   bool "TCC clock use 500/250MHz"
+   depends on DRAM_DDR2
+   help
+     Support for the TCC89/91/92xx demo board, Say Y here if you
+     want to use 500/250Mhz (you have to change the core voltage and use DDR2 RAM)
+
+config TCC_CLK_600_300
+   bool "TCC clock use 600/300MHz"
+   depends on DRAM_DDR2
+   help
+     Support for the TCC89/91/92xx demo board, Say Y here if you
+     want to use 600/300Mhz (you have to change the core voltage and use DDR2 RAM)
+
+config TCC_CLK_720_330
+   bool "TCC clock use 720/330MHz"
+   depends on DRAM_DDR2
+   help
+     Support for the TCC89/91/92xx demo board, Say Y here if you
+     want to use 720/330Mhz (you have to change the core voltage (Max.1.42V) and use DDR2 RAM)
+
+config TCC_CLK_720_360
+   bool "TCC clock use 720/360MHz"
+   depends on DRAM_DDR2
+   help
+     Support for the TCC89/91/92xx demo board, Say Y here if you
+     want to use 720/360Mhz (you have to change the core voltage (Max.1.42V) and use DDR2 RAM)
+
+endchoice
+
+config CPU_OVERCLOCKING_1GHZ
+    bool "CPU overclocking to 1GHz"
+    depends on DRAM_DDR2 && (TCC_CLK_720_330 || TCC_CLK_720_360)
+    help
+     Support for the TCC89/91/92xx demo board, Say Y here if you
+     want to overclocking
+
+#Bruce_Sleep_ITCM, 100104, PowerDown+ITCMBoot
+config SLEEP_WITH_ITCM
+	bool "TCC PowerDown mode with ITCM Boot"
+    depends on ARCH_TCC92X
+	default y
+    help
+      Support for the TCC92xx PowerDown + ITCM Boot. Select Y here if you
+      want it.
+
+config TCC_HDMI_UI_SIZE_800_480
+        bool "TCC hdmi ui size use 800_480"
+        depends on ARCH_TCC92X
+        help
+          Support for the TCC89/91/92xx demo board, Say Y here if you
+          want to use 800_480
+
+config TCC_HDMI_UI_SIZE_1280_720
+        bool "TCC hdmi ui size use 1280_720"
+        depends on ARCH_TCC92X
+        help
+          Support for the TCC89/91/92xx demo board, Say Y here if you
+          want to use 1280_720
+
+config TCC_HDMI_STARTER
+        bool "TCC HDMI show boot logo image"
+        depends on ARCH_TCC92X
+        default n
+        help
+          Support for the TCC89/91/92xx demo board, Say Y here if you
+          want to show boot logo on HDMI
+
+config TCC_OUTPUT_STARTER
+        bool "TCC OUTPUT show boot logo image on HDMI/CVBS/Component"
+        depends on ARCH_TCC92X
+        default n
+        help
+          Support for the TCC89/91/92xx demo board, Say Y here if you want
+          to show boot logo by using HDMI/CVBS/Component output
+
+config USE_TCC_LAYER
+	bool "Support TCC interface layer"
+	default n
+	help
+		TCC interface layer.
+
+endif

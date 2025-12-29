@@ -1,0 +1,29 @@
+#
+# Clock glitch subsystem configuration
+#
+
+menu "Garmin Driver support"
+
+config  GARMIN_USB_LED
+        tristate "GARMIN USB LED driver support"
+
+config  GARMIN_DOCK
+        tristate "GARMIN DOCK driver support"
+
+config  GARMIN_DRM
+        tristate "GARMIN DRM(Driving Recoder Machine) driver support"
+
+config  GARMIN_RCAM
+        tristate "GARMIN RCAM(Rear Camera) driver support"
+
+config  GARMIN_GTM
+        tristate "GARMIN GTM driver support"
+
+config  GARMIN_GTM_DEBUG
+	bool "Add Debug Message for GTM driver"
+        depends on GARMIN_GTM
+	default n
+        help
+          Enable the debug flag of GTM driver.
+
+endmenu
