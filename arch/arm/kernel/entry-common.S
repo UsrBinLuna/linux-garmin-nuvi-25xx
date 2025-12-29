@@ -417,7 +417,7 @@ sys_mmap2:
 		mov	pc, lr
 #else
 		str	r5, [sp, #4]
-		b	do_mmap2
+		b sys_mmap2
 #endif
 ENDPROC(sys_mmap2)
 

@@ -15,7 +15,7 @@
 #include <linux/compiler.h>
 #include <asm/fpstate.h>
 
-#define THREAD_SIZE_ORDER	1
+#define THREAD_SIZE_ORDER	2
 #define THREAD_SIZE		8192
 #define THREAD_START_SP		(THREAD_SIZE - 8)
 

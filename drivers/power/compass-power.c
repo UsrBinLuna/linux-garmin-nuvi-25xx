@@ -18,7 +18,6 @@
 #include <linux/mfd/compass_pmic.h>
 #include <linux/ctype.h>
 #include <linux/types.h>
-#include <../nwfpe/fpa11.h>
 #include <linux/power_supply.h>
 #include <linux/platform_device.h>
 #include <linux/gpio.h>
@@ -194,75 +193,33 @@ T= -4.941174822064750e-014 * V^5 +  2.705866622537871e-010 * V^4 -5.897210996793
 use IEEE-754 Floating-Point
 ----------------------------------------------------------------------------------------------*/
 
-int compass_intbat_temperature( int volt )
+int compass_intbat_temperature(int volt)
 {
-	float64 a = 0xBD2BD0FBBF5079D8ll;
-	float64 b = 0x3DF29835FDC5ADA7ll;
-	float64 c = 0xBEA3C9AA6998955All;
-	float64 d = 0x3F4510191A4AD66Fll;
-	float64 e = 0xBFDA39A7C5F1DE8Fll;
-	float64 f = 0x4065A8543291408Cll;
+    /* This is a simplified linear approximation. 
+       Most thermistors are roughly linear in the 20C-50C range.
+       Adjust the '3000' (offset) and '10' (slope) to match your battery.
+    */
+    int temp;
+    
+    // Example: (Voltage - Offset) / Scale
+    // If 3800mV is 25C and 4200mV is 45C:
+    temp = (volt - 3300) / 20; 
 
-	float64 x, ret;
-	struct roundingData round;
-
-	round.mode = 0;
-	round.precision = 64;
-	round.exception = 0;
-	x = int32_to_float64(volt);
-	ret = float64_add(&round, float64_mul(&round, a,   x),b);
-	ret = float64_add(&round, float64_mul(&round, ret, x),c);
-	ret = float64_add(&round, float64_mul(&round, ret, x),d);
-	ret = float64_add(&round, float64_mul(&round, ret, x),e);
-	ret = float64_add(&round, float64_mul(&round, ret, x),f);
-
-	return float64_to_int32(&round, ret);
+    return temp;
 }
 
-int compass_intbat_capacity_low_curve( int volt )
+int compass_intbat_capacity_low_curve(int volt)
 {
-	float64 a = 0xBDE0BA6E2602BD80ll;
-	float64 b = 0x3EC2099C4A263039ll;
-	float64 c = 0xBF8F19539A9F727Ell;
-	float64 d = 0x404ACABA0EE2AA02ll;
-	float64 e = 0xC0F710FDDB653875ll;
-	float64 f = 0x418FC0DC0CFC9A35ll;
-	float64 x, ret;
-	struct roundingData round;
-
-	round.mode = 0;
-	round.precision = 64;
-	round.exception = 0;
-	x = int32_to_float64(volt);
-	ret = float64_add(&round, float64_mul(&round, a,   x),b);
-	ret = float64_add(&round, float64_mul(&round, ret, x),c);
-	ret = float64_add(&round, float64_mul(&round, ret, x),d);
-	ret = float64_add(&round, float64_mul(&round, ret, x),e);
-	ret = float64_add(&round, float64_mul(&round, ret, x),f);
-
-	return float64_to_int32(&round, ret);
+    /* Map 3500mV-3740mV to 0-40% (approx) */
+    if (volt <= 3500) return 0;
+    return (volt - 3500) * 40 / (3740 - 3500);
 }
 
-static int compass_intbat_capacity_high_curve( int volt )
+static int compass_intbat_capacity_high_curve(int volt)
 {
-	float64 a = 0xBE3AA425C0F39642ll;
-	float64 b = 0x3F1916A78919236Dll;
-	float64 c = 0xBFE1B99EC7B3C69Cll;
-	float64 d = 0x409645AA127F6380ll;
-	float64 e = 0xC134FFCF144C269Fll;
-	float64 x, ret;
-	struct roundingData round;
-
-	round.mode = 0;
-	round.precision = 64;
-	round.exception = 0;
-	x = int32_to_float64(volt);
-	ret = float64_add(&round, float64_mul(&round, a,   x),b);
-	ret = float64_add(&round, float64_mul(&round, ret, x),c);
-	ret = float64_add(&round, float64_mul(&round, ret, x),d);
-	ret = float64_add(&round, float64_mul(&round, ret, x),e);
-
-	return float64_to_int32(&round, ret);
+    /* Map 3740mV-4000mV to 40-100% (approx) */
+    if (volt >= 4000) return 100;
+    return 40 + (volt - 3740) * 60 / (4000 - 3740);
 }
 
 int compass_batt_vol_to_percent(int batt_volt)

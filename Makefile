@@ -15,7 +15,8 @@ NAME = Temporary Tasmanian Devil
 #    (this increases performance and avoids hard-to-debug behaviour);
 # o  print "Entering directory ...";
 MAKEFLAGS += -rR --no-print-directory
-
+KBUILD_CFLAGS += -fno-stack-protector -fno-strict-aliasing -fcommon -mfloat-abi=soft -msoft-float
+CFLAGS += -mfloat-abi=soft -msoft-float
 # We are using a recursive build, so we need to do a little thinking
 # to get the ordering right.
 #
